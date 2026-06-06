@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+@theme {
+  /* Colors */
+  --color-on-error: #690005;
+  --color-inverse-primary: #005ac2;
+  --color-surface-container: #122131;
+  --color-primary-container: #4d8eff;
+  --color-primary-fixed: #d8e2ff;
+  --color-surface-tint: #adc6ff;
+  --color-on-secondary-fixed: #131b2e;
+  --color-on-primary-fixed-variant: #004395;
+  --color-surface: #051424;
+  --color-on-secondary-container: #adb4ce;
+  --color-surface-container-low: #0d1c2d;
+  --color-inverse-surface: #d4e4fa;
+  --color-surface-container-highest: #273647;
+  --color-primary: #adc6ff;
+  --color-error: #ffb4ab;
+  --color-surface-dim: #051424;
+  --color-on-error-container: #ffdad6;
+  --color-primary-fixed-dim: #adc6ff;
+  --color-error-container: #93000a;
+  --color-secondary-fixed: #dae2fd;
+  --color-background: #051424;
+  --color-secondary-fixed-dim: #bec6e0;
+  --color-on-surface: #d4e4fa;
+  --color-on-primary: #002e6a;
+  --color-surface-bright: #2c3a4c;
+  --color-inverse-on-surface: #233143;
+  --color-on-background: #d4e4fa;
+  --color-tertiary-container: #b6af00;
+  --color-background-deep: #020617;
+  --color-tertiary: #d3cb00;
+  --color-outline-variant: #424754;
+  --color-secondary: #bec6e0;
+  --color-on-tertiary: #343200;
+  --color-outline: #8c909f;
+  --color-on-tertiary-fixed-variant: #4c4900;
+  --color-tertiary-fixed-dim: #d3cb00;
+  --color-alert-amber: #F59E0B;
+  --color-on-secondary: #283044;
+  --color-on-primary-fixed: #001a42;
+  --color-on-surface-variant: #c2c6d6;
+  --color-surface-glass: rgba(15, 23, 42, 0.8);
+  --color-on-secondary-fixed-variant: #3f465c;
+  --color-surface-variant: #273647;
+  --color-secondary-container: #3f465c;
+  --color-on-tertiary-container: #444100;
+  --color-success-green: #10B981;
+  --color-surface-container-high: #1c2b3c;
+  --color-tertiary-fixed: #f1e800;
+  --color-surface-container-lowest: #010f1f;
+  --color-on-tertiary-fixed: #1e1c00;
+  --color-on-primary-container: #00285d;
+
+  /* Spacing */
+  --spacing-unit: 4px;
+  --spacing-gutter: 16px;
+  --spacing-margin-desktop: 24px;
+  --spacing-sidebar-width: 280px;
+  --spacing-margin-mobile: 16px;
+
+  /* Border Radius */
+  --radius-DEFAULT: 0.125rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.5rem;
+  --radius-full: 0.75rem;
+
+  /* Font Families */
+  --font-label-caps: "JetBrains Mono", monospace;
+  --font-data-mono: "JetBrains Mono", monospace;
+  --font-headline-sm: "Inter", sans-serif;
+  --font-headline-md: "Inter", sans-serif;
+  --font-body-md: "Inter", sans-serif;
+  --font-body-lg: "Inter", sans-serif;
+  --font-display-lg: "Inter", sans-serif;
+}
+
+/* Base custom classes to match the Material Symbols configuration */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  display: inline-block;
+  user-select: none;
+}
+
+/* Glass panel */
+.glass-panel {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(173, 198, 255, 0.1);
+}
+
+/* Dynamic status pulse */
+.status-pulse {
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { 
+    opacity: 1; 
+    transform: scale(1); 
+  }
+  50% { 
+    opacity: .5; 
+    transform: scale(1.1); 
+  }
+}
+
+/* Custom micro-scrollbar for telemetry lists */
+.scrolling-telemetry::-webkit-scrollbar {
+  width: 2px;
+}
+.scrolling-telemetry::-webkit-scrollbar-thumb {
+  background: rgba(173, 198, 255, 0.2);
+}
+
+/* Custom premium scrollbar for main layout */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #051424;
+}
+::-webkit-scrollbar-thumb {
+  background: #424754;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/* Custom typography classes matching the spec fontSizes */
+.font-label-caps {
+  font-family: var(--font-label-caps);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+.font-headline-sm {
+  font-family: var(--font-headline-sm);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.font-body-md {
+  font-family: var(--font-body-md);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.font-body-lg {
+  font-family: var(--font-body-lg);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+.font-headline-md {
+  font-family: var(--font-headline-md);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.font-data-mono {
+  font-family: var(--font-data-mono);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+/* Viewport structure */
+.viewport-container-fixed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  overflow: hidden;
+}

@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: sg3d_mariadb
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpassword
+      MARIADB_DATABASE: sg3d_digital_twin
+      MARIADB_USER: sg3d_user
+      MARIADB_PASSWORD: sg3d_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - sg3d_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: sg3d_redis
+    restart: always
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - sg3d_network
+
+  emqx:
+    image: emqx/emqx:5.3.0
+    container_name: sg3d_emqx
+    restart: always
+    ports:
+      - "1883:1883"       # MQTT TCP port
+      - "8083:8083"       # MQTT WebSocket port
+      - "8084:8084"       # MQTT WebSocket SSL port
+      - "18083:18083"     # EMQX Dashboard Dashboard port (admin/public)
+    volumes:
+      - emqx_data:/opt/emqx/data
+    networks:
+      - sg3d_network
+
+networks:
+  sg3d_network:
+    driver: bridge
+
+volumes:
+  mariadb_data:
+  redis_data:
+  emqx_data:
