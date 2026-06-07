@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sg3d-digital-twin-backend
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: 5000
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false  # You will paste your Supabase connection string here
+      - key: REDIS_URL
+        sync: false  # You will paste your Redis URL here (e.g. from Upstash)

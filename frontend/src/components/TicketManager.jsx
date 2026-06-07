@@ -19,10 +19,17 @@ export default function TicketManager({ backendUrl, onTicketUpdated }) {
   // Fetch tickets
   const fetchTickets = async () => {
     try {
-      const res = await fetch(`${backendUrl}/api/tickets`);
+      const token = localStorage.getItem('token');
+      const headers = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${backendUrl}/api/tickets`, { headers });
       if (res.ok) {
-        const data = await res.json();
-        setTickets(data);
+        const json = await res.json();
+        if (json.success) {
+          setTickets(json.data);
+        }
       }
     } catch (err) {
       console.error('Error fetching tickets:', err);
@@ -39,9 +46,14 @@ export default function TicketManager({ backendUrl, onTicketUpdated }) {
   const handleCreateTicket = async (e) => {
     e.preventDefault();
     try {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch(`${backendUrl}/api/tickets`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           ...newTicket,
           asset_id: parseInt(newTicket.asset_id),
@@ -62,9 +74,14 @@ export default function TicketManager({ backendUrl, onTicketUpdated }) {
   // Handle taking a ticket (Technician accepts the task)
   const handleAcceptTicket = async (id) => {
     try {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch(`${backendUrl}/api/tickets/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           status: 'IN_PROGRESS',
           resolution_note: 'Kỹ thuật viên đã nhận bàn giao thiết bị và đang kiểm tra lỗi.'
@@ -85,9 +102,14 @@ export default function TicketManager({ backendUrl, onTicketUpdated }) {
     if (!selectedTicketId) return;
 
     try {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch(`${backendUrl}/api/tickets/${selectedTicketId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           status: 'RESOLVED',
           resolution_note: resolutionNote || 'Đã kiểm tra, thay phụ tùng hỏng và căn chỉnh lại thiết bị. Máy chạy ổn định.'

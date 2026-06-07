@@ -37,9 +37,46 @@ services:
       - "1883:1883"       # MQTT TCP port
       - "8083:8083"       # MQTT WebSocket port
       - "8084:8084"       # MQTT WebSocket SSL port
-      - "18083:18083"     # EMQX Dashboard Dashboard port (admin/public)
+      - "18083:18083"     # EMQX Dashboard port (admin/public)
     volumes:
       - emqx_data:/opt/emqx/data
+    networks:
+      - sg3d_network
+
+  backend:
+    build: ./backend
+    container_name: sg3d_backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+      - DB_USER=sg3d_user
+      - DB_PASSWORD=sg3d_password
+      - DB_NAME=sg3d_digital_twin
+      - REDIS_URL=redis://redis:6379
+      - MQTT_BROKER_URL=mqtt://emqx:1883
+      - NODE_ENV=production
+    depends_on:
+      - mariadb
+      - redis
+      - emqx
+    networks:
+      - sg3d_network
+
+  frontend:
+    build: ./frontend
+    container_name: sg3d_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+      - NEXT_TELEMETRY_DISABLED=1
+    depends_on:
+      - backend
     networks:
       - sg3d_network
 

@@ -4,11 +4,12 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 require('dotenv').config();
 
-const db = require('./config/db');
+const { sequelize, IotDevice, Asset, Alert, MaintenanceTicket, TelemetryData } = require('./models');
 const redisClient = require('./config/redis');
 const mqttClient = require('./config/mqtt');
 const apiRoutes = require('./routes/api');
 const { startSimulator } = require('./workers/iot_simulator');
+const { swaggerUi, swaggerSpec } = require('./config/swagger');
 
 const app = express();
 const server = http.createServer(app);
@@ -21,6 +22,9 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+
+// API docs
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // API routes
 app.use('/api', apiRoutes);
@@ -59,35 +63,30 @@ async function flushTelemetryBuffer() {
   const records = [...telemetryBuffer];
   telemetryBuffer = [];
 
-  console.log(`💾 Bulk inserting ${records.length} telemetry records to PostgreSQL...`);
+  console.log(`💾 Bulk inserting ${records.length} telemetry records to MySQL/MariaDB...`);
 
-  const values = [];
-  const valuePlaceholders = [];
-  
-  records.forEach((r, idx) => {
-    const offset = idx * 6;
+  const telemetryRecords = records.map(r => {
     // Generate a unique bigint id based on time and random counter
     const id = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
-    values.push(
-      id,
-      r.deviceId,
-      r.attribute,
-      r.value,
-      r.unit,
-      r.timestamp
-    );
-    valuePlaceholders.push(`($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6})`);
+    return {
+      id: id.toString(), // Store as string to avoid JavaScript BigInt precision issues
+      device_id: r.deviceId,
+      attribute: r.attribute,
+      value: r.value,
+      unit: r.unit,
+      timestamp: r.timestamp
+    };
   });
 
-  const query = `
-    INSERT INTO telemetry_data (id, device_id, attribute, value, unit, timestamp) 
-    VALUES ${valuePlaceholders.join(', ')}
-  `;
-
   try {
-    await db.query(query, values);
+    await TelemetryData.bulkCreate(telemetryRecords);
   } catch (err) {
     console.error('❌ Failed to bulk insert telemetry data:', err.message);
+    if (err.errors) {
+      console.error('Validation details:', err.errors.map(e => ({ message: e.message, path: e.path, value: e.value })));
+    } else {
+      console.error(err);
+    }
     // Restore records to buffer on failure
     telemetryBuffer = [...records, ...telemetryBuffer];
   }
@@ -108,17 +107,23 @@ mqttClient.on('message', async (topic, message) => {
     let deviceDetails = deviceCache[device_token];
     
     if (!deviceDetails) {
-      const { rows } = await db.query(
-        `SELECT d.id as device_id, d.asset_id, a.workshop_id 
-         FROM iot_devices d 
-         JOIN assets a ON d.asset_id = a.id 
-         WHERE d.device_token = $1`,
-        [device_token]
-      );
+      const device = await IotDevice.findOne({
+        where: { device_token },
+        include: [{
+          model: Asset,
+          as: 'asset',
+          attributes: ['workshop_id']
+        }]
+      });
       
-      if (rows.length > 0) {
-        deviceCache[device_token] = rows[0];
-        deviceDetails = rows[0];
+      if (device) {
+        const details = {
+          device_id: device.id,
+          asset_id: device.asset_id,
+          workshop_id: device.asset ? device.asset.workshop_id : 1
+        };
+        deviceCache[device_token] = details;
+        deviceDetails = details;
       } else {
         console.warn(`⚠️ Warning: Unrecognized device token received: ${device_token}`);
         return;
@@ -139,8 +144,11 @@ mqttClient.on('message', async (topic, message) => {
     await redisClient.hSet(redisKey, redisFields);
     await redisClient.expire(redisKey, 300); // 5 minutes TTL for active status
 
-    // Update last seen timestamp for the device in PostgreSQL
-    await db.query("UPDATE iot_devices SET last_seen = NOW(), status = 'ONLINE' WHERE id = $1", [device_id]);
+    // Update last seen timestamp for the device in MariaDB
+    await IotDevice.update(
+      { last_seen: new Date(), status: 'ONLINE' },
+      { where: { id: device_id } }
+    );
 
     // 3. Check threshold limits and trigger alerts (Alert Engine)
     const alertThresholds = {
@@ -153,48 +161,69 @@ mqttClient.on('message', async (topic, message) => {
       for (const attr of ['temperature', 'vibration']) {
         if (data[attr] && data[attr] > thresholds[attr]) {
           // Trigger alert if not already active
-          const { rows: activeAlerts } = await db.query(
-            "SELECT id FROM alerts WHERE asset_id = $1 AND attribute = $2 AND status = 'ACTIVE'",
-            [asset_id, attr]
-          );
+          const activeAlert = await Alert.findOne({
+            where: {
+              asset_id,
+              attribute: attr,
+              status: 'ACTIVE'
+            }
+          });
 
-          if (activeAlerts.length === 0) {
+          if (!activeAlert) {
             const actualVal = data[attr];
             const thresholdVal = thresholds[attr];
             const unitVal = thresholds.unit[attr];
 
             console.warn(`🚨 ALERT! Asset ${asset_id} exceeded ${attr}: ${actualVal}${unitVal} (Threshold: ${thresholdVal}${unitVal})`);
 
-            // 1. Insert alert in DB
-            const { rows: alertRows } = await db.query(
-              `INSERT INTO alerts (asset_id, device_id, attribute, threshold_value, actual_value, severity, status, triggered_at)
-               VALUES ($1, $2, $3, $4, $5, 'CRITICAL', 'ACTIVE', NOW()) RETURNING id`,
-              [asset_id, device_id, attr, thresholdVal, actualVal]
-            );
-            const alertId = alertRows[0].id;
+            // Start transaction to insert Alert, Maintenance Ticket, and Update Asset status atomically
+            const tx = await sequelize.transaction();
+            try {
+              // 1. Insert alert in DB
+              const alert = await Alert.create({
+                asset_id,
+                device_id,
+                attribute: attr,
+                threshold_value: thresholdVal,
+                actual_value: actualVal,
+                severity: 'CRITICAL',
+                status: 'ACTIVE',
+                triggered_at: new Date()
+              }, { transaction: tx });
 
-            // 2. Auto-create maintenance ticket (status OPEN, type BREAKDOWN)
-            const { rows: ticketRows } = await db.query(
-              `INSERT INTO maintenance_tickets (asset_id, created_by, ticket_type, priority, status, description)
-               VALUES ($1, 1, 'BREAKDOWN', 'CRITICAL', 'OPEN', $2) RETURNING id`,
-              [asset_id, `Hệ thống tự động phát hiện cảnh báo: Chỉ số ${attr} đạt ${actualVal}${unitVal}, vượt ngưỡng an toàn ${thresholdVal}${unitVal}.`]
-            );
-            const ticketId = ticketRows[0].id;
+              // 2. Auto-create maintenance ticket (status OPEN, type BREAKDOWN)
+              const ticket = await MaintenanceTicket.create({
+                asset_id,
+                created_by: 1, // Default admin user ID
+                ticket_type: 'BREAKDOWN',
+                priority: 'CRITICAL',
+                status: 'OPEN',
+                description: `Hệ thống tự động phát hiện cảnh báo: Chỉ số ${attr} đạt ${actualVal}${unitVal}, vượt ngưỡng an toàn ${thresholdVal}${unitVal}.`
+              }, { transaction: tx });
 
-            // 3. Update asset status to ERROR
-            await db.query("UPDATE assets SET status = 'ERROR' WHERE id = $1", [asset_id]);
+              // 3. Update asset status to ERROR
+              await Asset.update(
+                { status: 'ERROR' },
+                { where: { id: asset_id }, transaction: tx }
+              );
 
-            // 4. Broadcast alert via Socket.io
-            io.emit('new_alert', {
-              alert_id: alertId,
-              ticket_id: ticketId,
-              asset_id,
-              attribute: attr,
-              actual_value: actualVal,
-              threshold_value: thresholdVal,
-              severity: 'CRITICAL',
-              timestamp: new Date().toISOString()
-            });
+              await tx.commit();
+
+              // 4. Broadcast alert via Socket.io
+              io.emit('new_alert', {
+                alert_id: alert.id,
+                ticket_id: ticket.id,
+                asset_id,
+                attribute: attr,
+                actual_value: actualVal,
+                threshold_value: thresholdVal,
+                severity: 'CRITICAL',
+                timestamp: new Date().toISOString()
+              });
+            } catch (err) {
+              await tx.rollback();
+              console.error('❌ Failed to process database transaction for Alert trigger:', err.message);
+            }
           }
         }
       }
@@ -234,6 +263,7 @@ mqttClient.on('message', async (topic, message) => {
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`🚀 NodeJS server running on port ${PORT}`);
+  console.log(`📑 Swagger API documentation available at http://localhost:${PORT}/api-docs`);
   
   // Start the IoT device simulator
   startSimulator();

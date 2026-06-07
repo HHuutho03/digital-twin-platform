@@ -38,12 +38,12 @@ export default function Login({ backendUrl, onLoginSuccess }) {
         body: JSON.stringify({ username, password })
       });
 
-      if (res.ok) {
-        const userData = await res.json();
-        onLoginSuccess(userData);
+      const json = await res.json();
+      if (res.ok && json.success) {
+        localStorage.setItem('token', json.data.token);
+        onLoginSuccess(json.data.user);
       } else {
-        const data = await res.json();
-        setError(data.error || 'Đăng nhập thất bại, vui lòng thử lại!');
+        setError(json.error || 'Đăng nhập thất bại, vui lòng thử lại!');
       }
     } catch (err) {
       setError('Không thể kết nối đến máy chủ backend. Đang sử dụng tài khoản offline...');
@@ -75,14 +75,14 @@ export default function Login({ backendUrl, onLoginSuccess }) {
         body: JSON.stringify({ username, email, password, role })
       });
 
-      const data = await res.json();
-      if (res.ok) {
+      const json = await res.json();
+      if (res.ok && json.success) {
         alert('Đăng ký tài khoản thành công! Hãy đăng nhập bằng tài khoản vừa tạo.');
         setActiveForm('login');
         setPassword('');
         setError('');
       } else {
-        setError(data.error || 'Đăng ký thất bại!');
+        setError(json.error || 'Đăng ký thất bại!');
       }
     } catch (err) {
       setError('Đăng ký offline không khả dụng. Vui lòng kết nối database Docker.');

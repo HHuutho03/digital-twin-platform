@@ -177,10 +177,10 @@ INSERT INTO workshops (id, factory_id, name, layout_config) VALUES
 -- 3. Thêm Người dùng mẫu
 -- Password hash ứng với: 'admin123', 'tech123', 'operator123', 'viewer123'
 INSERT INTO users (id, workshop_id, username, email, password_hash, role, is_active) VALUES
-(1, 1, 'admin', 'admin@starglobal3d.com', '$2b$10$wB50x2sXU943MhJ1xH9BzeM/H0f3y64s8g3187F6dZ4F57g651d8y', 'ADMIN', 1),
-(2, 1, 'tech_nam', 'nam.nguyen@starglobal3d.com', '$2b$10$wB50x2sXU943MhJ1xH9BzeM/H0f3y64s8g3187F6dZ4F57g651d8y', 'TECHNICIAN', 1),
-(3, 1, 'operator_vy', 'vy.tran@starglobal3d.com', '$2b$10$wB50x2sXU943MhJ1xH9BzeM/H0f3y64s8g3187F6dZ4F57g651d8y', 'OPERATOR', 1),
-(4, 1, 'viewer_guest', 'guest@starglobal3d.com', '$2b$10$wB50x2sXU943MhJ1xH9BzeM/H0f3y64s8g3187F6dZ4F57g651d8y', 'VIEWER', 1);
+(1, 1, 'admin', 'admin@starglobal3d.com', '$2b$10$x2gdRNzTX8IILLjl2r6Ccu1pvxfQvM2tgMqXBx2to2odCNtDe8nmG', 'ADMIN', 1),
+(2, 1, 'tech_nam', 'nam.nguyen@starglobal3d.com', '$2b$10$x2gdRNzTX8IILLjl2r6Ccu1pvxfQvM2tgMqXBx2to2odCNtDe8nmG', 'TECHNICIAN', 1),
+(3, 1, 'operator_vy', 'vy.tran@starglobal3d.com', '$2b$10$x2gdRNzTX8IILLjl2r6Ccu1pvxfQvM2tgMqXBx2to2odCNtDe8nmG', 'OPERATOR', 1),
+(4, 1, 'viewer_guest', 'guest@starglobal3d.com', '$2b$10$x2gdRNzTX8IILLjl2r6Ccu1pvxfQvM2tgMqXBx2to2odCNtDe8nmG', 'VIEWER', 1);
 
 -- 4. Thêm Máy móc mẫu (Assets)
 INSERT INTO assets (id, workshop_id, name, type, specs, installation_date, status, position_3d) VALUES

@@ -2,8 +2,26 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
-import ThreeScene from '../components/ThreeScene';
-import PanoramaViewer from '../components/PanoramaViewer';
+import dynamic from 'next/dynamic';
+
+const ThreeScene = dynamic(() => import('../components/ThreeScene'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center bg-slate-950 text-teal-400 font-bold font-mono animate-pulse">
+      📡 LOADING 3D TWIN WORKSPACE...
+    </div>
+  )
+});
+
+const PanoramaViewer = dynamic(() => import('../components/PanoramaViewer'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center bg-slate-950 text-teal-400 font-bold font-mono animate-pulse">
+      👁️ LOADING PANORAMA VIEWER...
+    </div>
+  )
+});
+
 import TicketManager from '../components/TicketManager';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
@@ -42,10 +60,17 @@ export default function Dashboard() {
   // Load assets from backend
   const loadAssets = async () => {
     try {
-      const res = await fetch(`${BACKEND_URL}/api/workshops/1/assets`);
+      const token = localStorage.getItem('token');
+      const headers = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${BACKEND_URL}/api/workshops/1/assets`, { headers });
       if (res.ok) {
-        const data = await res.json();
-        setAssets(data);
+        const json = await res.json();
+        if (json.success) {
+          setAssets(json.data);
+        }
       }
     } catch (err) {
       console.warn('Backend offline, using mock asset data.');
@@ -55,12 +80,19 @@ export default function Dashboard() {
   // Load active alerts
   const loadAlerts = async () => {
     try {
-      const res = await fetch(`${BACKEND_URL}/api/alerts`);
+      const token = localStorage.getItem('token');
+      const headers = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${BACKEND_URL}/api/alerts`, { headers });
       if (res.ok) {
-        const data = await res.json();
-        const active = data.filter(a => a.status === 'ACTIVE');
-        setActiveAlerts(active);
-        setAlertsCount(active.length);
+        const json = await res.json();
+        if (json.success) {
+          const active = json.data.filter(a => a.status === 'ACTIVE');
+          setActiveAlerts(active);
+          setAlertsCount(active.length);
+        }
       }
     } catch (err) {
       setAlertsCount(1); // default mock alert count
@@ -175,6 +207,7 @@ export default function Dashboard() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('token');
     setUser(null);
     setActiveTab('factory');
     if (socketRef.current) socketRef.current.disconnect();
